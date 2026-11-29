@@ -17,8 +17,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.IO;
+using System.Linq;
+using System.Text;
 
 namespace TS3SimRipper
 {
@@ -71,13 +72,10 @@ namespace TS3SimRipper
             }
             string[] myTGI = tgi.Split('-', ':', '.', ' ', '_');
             for (int i = 0; i < myTGI.Length; i++)
-            {
                 //if (String.CompareOrdinal(myTGI[i].Substring(0, 2), "0x") == 0)
                 if (myTGI[i].StartsWith("0x"))
-                {
                     myTGI[i] = myTGI[i].Substring(2);
-                }
-            }
+
             try
             {
                 this.type = UInt32.Parse(myTGI[0], System.Globalization.NumberStyles.HexNumber);
@@ -86,8 +84,12 @@ namespace TS3SimRipper
             }
             catch
             {
-                throw new ApplicationException("Can't parse TGI string " + tgi);
+                var name = tgi.Split('\\').Last();
+                this.type = 0x00B2D882;
+                this.group = 0x00000000;
+                this.instance = FNVhash.FNV64(name);
             }
+            //throw new ApplicationException("Can't parse TGI string " + tgi);
         }
 
         public TGI(TGI tgi)

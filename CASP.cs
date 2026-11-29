@@ -227,6 +227,24 @@ namespace TS3SimRipper
                 }
                 return null;
             }
+            public string GetFeature(string valueName)
+            {
+                if (xml == null || xml.Length == 0) return null;
+                using (XmlTextReader reader = new XmlTextReader(new StringReader(xml)))
+                {
+                    if (reader == null) return null;
+                    while (reader.Read())
+                    {
+                        if (reader.NodeType == XmlNodeType.Element)
+                        {
+                            string str = reader.GetAttribute("key");
+                            if (str != null && String.Compare(str, valueName) == 0)
+                                return reader.GetAttribute("value");
+                        }
+                    }
+                }
+                return null;
+            }
 
             public Complate? GetComplate()
             {

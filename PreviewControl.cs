@@ -34,6 +34,7 @@ using System.Resources;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+//using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.TrayNotify;
 using static TS3SimRipper.Form1;
@@ -791,6 +792,15 @@ namespace TS3SimRipper
 
                         if (texture.Width > high_Face) high_Face = texture.Width;
                     }
+                    else
+                    {
+                        texture = new Bitmap(1024, 1024);
+                        using (Graphics g = Graphics.FromImage(texture))
+                            g.Clear(Color.Black);
+                        specular = new Bitmap(1024, 1024);
+                        using (Graphics g = Graphics.FromImage(specular))
+                            g.Clear(Color.Transparent);
+                    }
                 }
                 else if (complate == Complate.CasSkinOverlayColorizable || complate == Complate.CasSkinOverlayTintable)
                 {
@@ -840,6 +850,21 @@ namespace TS3SimRipper
                     texture = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Multiplier"), ref errorList);
                     specular = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Clothing Specular"), ref errorList);
                     overlay = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Overlay"), ref errorList);
+
+                    Image alpha = null;
+                    if (outfitParts[i].outfitPreset.IfKeyTrue("UsesTransparency"))
+                        alpha = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Transparency Map"), ref errorList);
+
+                    if (texture.Width == 32 && texture.Height == 32)
+                    {
+                        texture = new Bitmap(1024, 1024);
+                        using (Graphics g = Graphics.FromImage(texture))
+                            g.Clear(Color.Black);
+                        specular = new Bitmap(1024, 1024);
+                        using (Graphics g = Graphics.FromImage(specular))
+                            g.Clear(Color.Transparent);
+                    }
+
                     uint[] mask = texture != null ? FetchImageArrayFromDDS(outfitParts[i].outfitPreset.GetLink("Mask"), ref errorList, texture.Width, texture.Height) : null;
                     presetList += outfitParts[i].PartName + Environment.NewLine;
                     List<object> colors = GetPatternColors(outfitParts[i], ref presetList);
@@ -854,10 +879,18 @@ namespace TS3SimRipper
                     }
                     if (texture == null)
                         texture = overlay;
+                    else
+                        if (alpha != null)
+                            texture = ApplyAlphaMask(texture, alpha);
                 }
                 presetList += Environment.NewLine;
 
                 Image bumpmap = null;
+                List<ClothingType> Unmatching = new List<ClothingType>() { ClothingType.Beard, 
+                    ClothingType.Lipstick, ClothingType.Eyeshadow, ClothingType.Eyeliner,
+                    ClothingType.Blush, ClothingType.Makeup , ClothingType.Eyebrow, ClothingType.EyeColor};
+                if (Unmatching.Contains(partCategory) && gotMesh)
+                    partCategory = ClothingType.None;
                 imageStack.Add(new ImageStack(partType, partCategory, texture, specular, bumpmap, gotMesh, outfitParts[i].PartName, opacity));
             }
 
@@ -1658,6 +1691,41 @@ namespace TS3SimRipper
                 layer.Dispose();
             }
             return spec;
+        }
+        private Bitmap ApplyAlphaMask(Image color, Image mask)
+        {
+            int w = Math.Max(color.Width, mask.Width);
+            int h = Math.Max(color.Height, mask.Height);
+
+            Bitmap result = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(result))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(color, new Rectangle(0, 0, w, h));
+            }
+            Bitmap m = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(m))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(mask, new Rectangle(0, 0, w, h));
+            }
+
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            BitmapData rd = result.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            BitmapData md = m.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            byte[] r = new byte[Math.Abs(rd.Stride) * h];
+            byte[] mk = new byte[Math.Abs(md.Stride) * h];
+            System.Runtime.InteropServices.Marshal.Copy(rd.Scan0, r, 0, r.Length);
+            System.Runtime.InteropServices.Marshal.Copy(md.Scan0, mk, 0, mk.Length);
+
+            for (int i = 0; i < r.Length; i += 4)
+                r[i + 3] = mk[i + 2];
+
+            System.Runtime.InteropServices.Marshal.Copy(r, 0, rd.Scan0, r.Length);
+            result.UnlockBits(rd);
+            m.UnlockBits(md);
+            m.Dispose();
+            return result;
         }
     }
 }

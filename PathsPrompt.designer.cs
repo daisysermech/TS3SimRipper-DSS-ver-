@@ -244,9 +244,9 @@
             this.checkBox1.CheckState = System.Windows.Forms.CheckState.Checked;
             this.checkBox1.Location = new System.Drawing.Point(130, 431);
             this.checkBox1.Name = "checkBox1";
-            this.checkBox1.Size = new System.Drawing.Size(326, 17);
+            this.checkBox1.Size = new System.Drawing.Size(287, 17);
             this.checkBox1.TabIndex = 21;
-            this.checkBox1.Text = "Use DCCache and SavedSims folders for fetching package info";
+            this.checkBox1.Text = "Use DCCache and Saved Sims folders (will take longer)";
             this.checkBox1.UseVisualStyleBackColor = true;
             this.checkBox1.CheckedChanged += new System.EventHandler(this.checkBox1_CheckedChanged);
             // 

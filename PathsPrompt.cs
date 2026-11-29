@@ -35,7 +35,6 @@ namespace TS3SimRipper
     public partial class PathsPrompt : Form
     {
         Game currentGame;
-        bool useDCCache_n_SS;
 
         private static readonly Regex PackDirRegex =
             new Regex(@"^(EP|SP)0*(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -95,7 +94,7 @@ namespace TS3SimRipper
         {
             InitializeComponent();
             currentGame = game;
-            useDCCache_n_SS = Properties.Settings.Default.useDCCache_n_SS;
+            bool useDCCache_n_SS = Properties.Settings.Default.useDCCache_n_SS;
             checkBox1.Checked = useDCCache_n_SS;
             if (game == Game.SimsMedieval)
             {
@@ -138,6 +137,15 @@ namespace TS3SimRipper
                 {
                     GamePaths_dataGridView.Rows.Add(path);
                 }
+                ToolTip toolTip1 = new ToolTip();
+
+                toolTip1.AutoPopDelay = 5000;
+                toolTip1.InitialDelay = 1000;
+                toolTip1.ReshowDelay = 500;
+
+                toolTip1.ShowAlways = false;
+
+                toolTip1.SetToolTip(this.checkBox1, "Check if you're using installed sims3pack content (via Launcher).");
             }
         }
 
@@ -193,7 +201,7 @@ namespace TS3SimRipper
                 Properties.Settings.Default.TS3Path = gamePaths;
                 Properties.Settings.Default.TS3ModsPath = TSUserPathString.Text;
                 Properties.Settings.Default.TS3SavesPath = TSSavesPathString.Text;
-                Properties.Settings.Default.useDCCache_n_SS = useDCCache_n_SS;
+                Properties.Settings.Default.useDCCache_n_SS = checkBox1.Checked;
             }
             Properties.Settings.Default.Save();
             this.Close();
@@ -246,12 +254,7 @@ namespace TS3SimRipper
 
         private void checkBox1_CheckedChanged(object sender, EventArgs e)
         {
-            this.useDCCache_n_SS = checkBox1.Checked;
-        }
-
-        public bool UseDCCache_n_SS
-        {
-            get { return useDCCache_n_SS; }
+            //this.useDCCache_n_SS = checkBox1.Checked;
         }
     }
 }
