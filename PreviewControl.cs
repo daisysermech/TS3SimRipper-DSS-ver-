@@ -78,6 +78,11 @@ namespace TS3SimRipper
         List<Image> currentAccessoryTexture;
         List<Image> currentAccessorySpecular;
         List<Image> currentAccessoryBump;
+        List<Image> currentAccessoryEmission;
+        Image currentBodyEmission;
+        Image currentFaceEmission;
+        Image currentScalpEmission;
+        Image currentHairEmission;
         List<string> currentAccessoryName;
         GEOM BaseModel;
         GEOM BaseGlass;
@@ -507,6 +512,7 @@ namespace TS3SimRipper
             currentAccessoryTexture = new List<Image>();
             currentAccessorySpecular = new List<Image>();
             currentAccessoryBump = new List<Image>();
+            currentAccessoryEmission = new List<Image>();
 
             fullInfo += "Fat: " + physique[0].ToString() + ", Fit: " + physique[1].ToString() + ", Thin:" + physique[2].ToString() +
                 Environment.NewLine + Environment.NewLine;
@@ -531,6 +537,7 @@ namespace TS3SimRipper
                     tgis.AddRange(tmp);
                 }
                 TGI bumpTGI = null;
+                TGI emissionTGI = null;
                 bool gotGlass = false;
                 GEOM accessoryMesh = null;
                 bool gotMesh = false;
@@ -597,7 +604,11 @@ namespace TS3SimRipper
                     {
                         geom = LoadBGEOMorph(geom, b, meshLOD, currentSpecies, currentAge, currentGender);
                     }
-                    if (bumpTGI == null && geom.Shader.normalIndex >= 0) bumpTGI = geom.TGIList[geom.Shader.normalIndex];
+                    if (bumpTGI == null && geom.Shader.normalIndex >= 0)
+                        bumpTGI = geom.TGIList[geom.Shader.normalIndex];
+
+                    if (emissionTGI == null && geom.Shader.emissionIndex >= 0)
+                        emissionTGI = geom.TGIList[geom.Shader.emissionIndex];
 
                     if (partType == PartTypeFlags.Hair)
                     {
@@ -660,6 +671,23 @@ namespace TS3SimRipper
                     else if (partType == PartTypeFlags.Scalp) complate = null;
                     else complate = Complate.CasRgbMask;
                 }
+
+
+                Image bumpmap = null;
+                Image emissionmap = null;
+                if (AllTextures_checkBox.Checked)
+                {
+                    if (bumpTGI != null)
+                        bumpmap = FetchGameImageFromDDS(bumpTGI, ref errorList);
+                    else
+                        bumpmap = null;
+
+                    if (emissionTGI != null)
+                        emissionmap = FetchGameImageFromDDS(emissionTGI, ref errorList);
+                    else
+                        emissionmap = null;
+                }
+
                 if (complate == Complate.HairUniversal)
                 {
                     texture = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Diffuse Map"), ref errorList);
@@ -738,7 +766,7 @@ namespace TS3SimRipper
 
                             texture2 = HairColoration((Bitmap)texture2, (Bitmap)hair_mask2, colors);
                         }
-                        imageStack.Add(new ImageStack(PartTypeFlags.Scalp, ClothingType.Hair, texture2, specular2, null, gotMesh, outfitParts[i].PartName, opacity));
+                        imageStack.Add(new ImageStack(PartTypeFlags.Scalp, ClothingType.Hair, texture2, specular2, bumpmap, gotMesh, outfitParts[i].PartName, opacity, emissionmap));
                     }
 
                     if (outfitParts[i].outfitPreset.IfKeyTrue("DrawsOnFace"))
@@ -766,7 +794,7 @@ namespace TS3SimRipper
 
                             texture2 = HairColoration((Bitmap)texture2, (Bitmap)hair_mask2, colors);
                         }
-                        imageStack.Add(new ImageStack(PartTypeFlags.Face, ClothingType.Hair, texture2, specular2, null, gotMesh, outfitParts[i].PartName, opacity));
+                        imageStack.Add(new ImageStack(PartTypeFlags.Face, ClothingType.Hair, texture2, specular2, bumpmap, gotMesh, outfitParts[i].PartName, opacity, emissionmap));
                     }
                 }
 
@@ -885,13 +913,12 @@ namespace TS3SimRipper
                 }
                 presetList += Environment.NewLine;
 
-                Image bumpmap = null;
                 List<ClothingType> Unmatching = new List<ClothingType>() { ClothingType.Beard, 
                     ClothingType.Lipstick, ClothingType.Eyeshadow, ClothingType.Eyeliner,
                     ClothingType.Blush, ClothingType.Makeup , ClothingType.Eyebrow, ClothingType.EyeColor};
                 if (Unmatching.Contains(partCategory) && gotMesh)
                     partCategory = ClothingType.None;
-                imageStack.Add(new ImageStack(partType, partCategory, texture, specular, bumpmap, gotMesh, outfitParts[i].PartName, opacity));
+                imageStack.Add(new ImageStack(partType, partCategory, texture, specular, bumpmap, gotMesh, outfitParts[i].PartName, opacity, emissionmap));
             }
 
             fullInfo += currentOutfits[outfitIndex].blendNames;
@@ -1092,6 +1119,20 @@ namespace TS3SimRipper
             currentScalpSpecular = BuildSpecular(imageStack, PartTypeFlags.Scalp, currentScalpTexture);
             currentHairSpecular = BuildSpecular(imageStack, PartTypeFlags.Hair, currentHairTexture);
 
+            bool allMaps = AllTextures_checkBox.Checked;
+            Color flatNormal = Color.FromArgb(132, 131, 133, 131);
+            if (allMaps)
+            {
+                currentBodyBump = BuildMap(imageStack, PartTypeFlags.Body, currentBodyTexture, st => st.bumpmap, flatNormal);
+                currentFaceBump = BuildMap(imageStack, PartTypeFlags.Face, currentFaceTexture, st => st.bumpmap, flatNormal);
+                currentScalpBump = BuildMap(imageStack, PartTypeFlags.Scalp, currentScalpTexture, st => st.bumpmap, flatNormal);
+                currentHairBump = BuildMap(imageStack, PartTypeFlags.Hair, currentHairTexture, st => st.bumpmap, flatNormal);
+                currentBodyEmission = BuildMap(imageStack, PartTypeFlags.Body, currentBodyTexture, st => st.emissionmap, Color.Black);
+                currentFaceEmission = BuildMap(imageStack, PartTypeFlags.Face, currentFaceTexture, st => st.emissionmap, Color.Black);
+                currentScalpEmission = BuildMap(imageStack, PartTypeFlags.Scalp, currentScalpTexture, st => st.emissionmap, Color.Black);
+                currentHairEmission = BuildMap(imageStack, PartTypeFlags.Hair, currentHairTexture, st => st.emissionmap, Color.Black);
+            }
+
             for (int i = 0; i < imageStack.Count; i++)
             {
                 if (imageStack[i].image != null && imageStack[i].partType == PartTypeFlags.Accessory && imageStack[i].gotMesh)
@@ -1099,6 +1140,11 @@ namespace TS3SimRipper
                     currentAccessoryTexture.Add(imageStack[i].image);
                     currentAccessorySpecular.Add(imageStack[i].specular);
                     currentAccessoryName.Add("Accessory_" + currentAccessoryName.Count);
+                    if (allMaps)
+                    {
+                        currentAccessoryBump.Add(imageStack[i].bumpmap);
+                        currentAccessoryEmission.Add(imageStack[i].emissionmap);
+                    }
                     //currentAccessoryName.Add(imageStack[i].partName.Replace(" ", ""));
                 }
             }
@@ -1283,9 +1329,10 @@ namespace TS3SimRipper
             internal Image image;
             internal Image specular;
             internal Image bumpmap;
+            internal Image emissionmap;
             internal bool gotMesh;
             internal string partName;
-            internal ImageStack(PartTypeFlags? partType, ClothingType partCategory, Image texture, Image specular, Image bumpmap, bool gotMesh, string partName, float opacity)
+            internal ImageStack(PartTypeFlags? partType, ClothingType partCategory, Image texture, Image specular, Image bumpmap, bool gotMesh, string partName, float opacity, Image emissionmap = null)
             {
                 this.partType = partType;
                 this.partCat = partCategory;
@@ -1295,6 +1342,7 @@ namespace TS3SimRipper
                 this.gotMesh = gotMesh;
                 this.partName = partName;
                 this.opacity = opacity;
+                this.emissionmap = emissionmap;
             }
         }
 
@@ -1370,10 +1418,21 @@ namespace TS3SimRipper
             if (currentBodySpecular != null) currentBodySpecular.Save(savename + "_Body_specular.png");
             if (currentHairTexture != null) currentHairTexture.Save(savename + "_Hair_diffuse.png");
             if (currentHairSpecular != null) currentHairSpecular.Save(savename + "_Hair_specular.png");
+            if (currentScalpBump != null) currentScalpBump.Save(savename + "_Scalp_bump.png");
+            if (currentFaceBump != null) currentFaceBump.Save(savename + "_Face_bump.png");
+            if (currentBodyBump != null) currentBodyBump.Save(savename + "_Body_bump.png");
+            if (currentHairBump != null) currentHairBump.Save(savename + "_Hair_bump.png");
+            if (currentScalpEmission != null) currentScalpEmission.Save(savename + "_Scalp_emission.png");
+            if (currentFaceEmission != null) currentFaceEmission.Save(savename + "_Face_emission.png");
+            if (currentBodyEmission != null) currentBodyEmission.Save(savename + "_Body_emission.png");
+            if (currentHairEmission != null) currentHairEmission.Save(savename + "_Hair_emission.png");
+
             for (int i = 0; i < currentAccessoryTexture.Count; i++)
             {
                 if (currentAccessoryTexture[i] != null) currentAccessoryTexture[i].Save(savename + "_Accessory_" + i + "_diffuse.png");
                 if (currentAccessorySpecular[i] != null) currentAccessorySpecular[i].Save(savename + "_Accessory_" + i + "_specular.png");
+                if (currentAccessoryBump[i] != null) currentAccessoryBump[i].Save(savename + "_Accessory_" + i + "_bump.png");
+                if (currentAccessoryEmission[i] != null) currentAccessoryEmission[i].Save(savename + "_Accessory_" + i + "_emission.png");
             }
 
             Working_label.Visible = false;
@@ -1691,6 +1750,35 @@ namespace TS3SimRipper
                 layer.Dispose();
             }
             return spec;
+        }
+        private Bitmap BuildMap(List<ImageStack> stack, PartTypeFlags part, Image diffuse, Func<ImageStack, Image> selector, Color fill)
+        {
+            if (diffuse == null) return null;
+            int w = diffuse.Width, h = diffuse.Height;
+            Bitmap result = null;
+            for (int i = 0; i < stack.Count; i++)
+            {
+                ImageStack st = stack[i];
+                Image map = selector(st);
+                if (st.partType != part || map == null) continue;
+                if (result == null)
+                {
+                    result = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+                    using (Graphics g = Graphics.FromImage(result)) g.Clear(fill);
+                }
+                Bitmap layer = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+                using (Graphics g = Graphics.FromImage(layer))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(map, new Rectangle(0, 0, w, h), 0, 0, map.Width, map.Height, GraphicsUnit.Pixel);
+                }
+                if (st.image != null && part != PartTypeFlags.Hair)
+                    result = LayerWithMask(result, layer, st.image, false);
+                else
+                    using (Graphics g = Graphics.FromImage(result)) g.DrawImage(layer, 0, 0);
+                layer.Dispose();
+            }
+            return result;
         }
         private Bitmap ApplyAlphaMask(Image color, Image mask)
         {
