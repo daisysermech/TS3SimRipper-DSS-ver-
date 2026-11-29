@@ -885,12 +885,25 @@ namespace TS3SimRipper
 
                     if (texture.Width == 32 && texture.Height == 32)
                     {
-                        texture = new Bitmap(1024, 1024);
+                        /*
+                         * texture = new Bitmap(1024, 1024);
                         using (Graphics g = Graphics.FromImage(texture))
                             g.Clear(Color.Black);
                         specular = new Bitmap(1024, 1024);
                         using (Graphics g = Graphics.FromImage(specular))
                             g.Clear(Color.Transparent);
+                        */
+                        int newWidth = 1024;
+                        int newHeight = 1024;
+                        Bitmap upscale = new Bitmap(newWidth, newHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+
+                        Graphics graphics = Graphics.FromImage(upscale);
+                        graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+
+                        Rectangle expansionRectangle = new Rectangle(0, 0, newWidth, newHeight);
+                        graphics.DrawImage(texture, expansionRectangle);
+                        graphics.DrawImage(specular, expansionRectangle);
+
                     }
 
                     uint[] mask = texture != null ? FetchImageArrayFromDDS(outfitParts[i].outfitPreset.GetLink("Mask"), ref errorList, texture.Width, texture.Height) : null;
@@ -1169,11 +1182,13 @@ namespace TS3SimRipper
                     else if (pat.Type == PatternType.Colored)
                     {
                         Bitmap rgb = DisplayableRGBPattern(pat);
+                        rgb.Tag = outfitPart.outfitPreset.GetPatternTiling(Patterns[p]);
                         colors.Add(rgb);
                     }
                     else if (pat.Type == PatternType.HSV)
                     {
                         Bitmap hsv = DisplayableHSVPattern(pat);
+                        hsv.Tag = outfitPart.outfitPreset.GetPatternTiling(Patterns[p]);
                         colors.Add(hsv);
                     }
                     else
@@ -1267,7 +1282,10 @@ namespace TS3SimRipper
                     else return PatternType.Colored;
                 }
             }
-
+            internal float[] BaseColor
+            {
+                get { return (rgbColors != null && rgbColors.Length > 1) ? rgbColors[1] : null; }
+            }
             internal float[][] RGBColors
             {
                 get

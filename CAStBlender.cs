@@ -1,15 +1,15 @@
-﻿using System;
+﻿using s3pi.ImageResource;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Linq;
+using System.Resources;
 using System.Text;
 using System.Windows.Forms;
-using System.IO;
-using System.Drawing.Imaging;
-using System.Resources;
-using s3pi.ImageResource;
 
 namespace TS3SimRipper
 {
@@ -55,8 +55,22 @@ namespace TS3SimRipper
                             int currentX;
                             int currentY = Math.DivRem(i / 4, multiplier.Width, out currentX);
                             int w, h;
-                            int x = Math.DivRem(currentX, rgb.Width, out w);
-                            int y = Math.DivRem(currentY, rgb.Height, out h);
+                            //int x = Math.DivRem(currentX, rgb.Width, out w);
+                            //int y = Math.DivRem(currentY, rgb.Height, out h);
+
+                            float[] tiling = rgb.Tag as float[];
+                            if (tiling != null)
+                            {
+                                float tu = (currentX * tiling[0] / multiplier.Width) % 1f;
+                                float tv = (currentY * tiling[1] / multiplier.Height) % 1f;
+                                w = Math.Min(rgb.Width - 1, (int)(tu * rgb.Width));
+                                h = Math.Min(rgb.Height - 1, (int)(tv * rgb.Height));
+                            }
+                            else
+                            {
+                                int x = Math.DivRem(currentX, rgb.Width, out w);
+                                int y = Math.DivRem(currentY, rgb.Height, out h);
+                            }
                             Color c = rgb.GetPixel(w, h);
                             float[] color = new float[] { c.R / 255f, c.G / 255f, c.B / 255f, c.A / 255f };
                             for (int k = 0; k < 3; k++)
@@ -239,13 +253,18 @@ namespace TS3SimRipper
             byte[] finalArray = new byte[Math.Abs(bmpData0.Stride) * patternImage.Height];
             System.Runtime.InteropServices.Marshal.Copy(ptr0, finalArray, 0, finalArray.Length);
 
-            BitmapData bmpData1 = background.LockBits(new Rectangle(0, 0, 256, 256), ImageLockMode.ReadOnly, background.PixelFormat);
-            IntPtr ptr1;
-            if (bmpData1.Stride > 0) ptr1 = bmpData1.Scan0;
-            else ptr1 = bmpData1.Scan0 + bmpData1.Stride * (background.Height - 1);
-            byte[] backArray = new byte[Math.Abs(bmpData1.Stride) * background.Height];
-            System.Runtime.InteropServices.Marshal.Copy(ptr1, backArray, 0, backArray.Length);
-
+            BitmapData bmpData1 = null;
+            byte[] backArray = null;
+            if (background != null)
+            {
+                bmpData1 = background.LockBits(new Rectangle(0, 0, 256, 256), ImageLockMode.ReadOnly, background.PixelFormat);
+                IntPtr ptr1;
+                if (bmpData1.Stride > 0) ptr1 = bmpData1.Scan0;
+                else ptr1 = bmpData1.Scan0 + bmpData1.Stride * (background.Height - 1);
+                backArray = new byte[Math.Abs(bmpData1.Stride) * background.Height];
+                System.Runtime.InteropServices.Marshal.Copy(ptr1, backArray, 0, backArray.Length);
+            }
+            float[] baseColor = pattern.BaseColor ?? new float[] { 0f, 0f, 0f, 1f };
             //BitmapData bmpData2 = rgb.LockBits(new Rectangle(0, 0, 256, 256), ImageLockMode.ReadOnly, rgb.PixelFormat);
             //IntPtr ptr2;
             //if (bmpData2.Stride > 0) ptr2 = bmpData2.Scan0;
@@ -310,8 +329,18 @@ namespace TS3SimRipper
             for (int i = 0; i < finalArray.Length; i += 4)
             {
                 byte[] maskArray = BitConverter.GetBytes(rgb[i / 4]);
-                HSVColor hsv = new HSVColor(backArray[i + 2], backArray[i + 1], backArray[i]);
-                byte[] color = (hsv + backChannel).ToRGBColor();
+                byte[] color;
+                if (background != null)
+                {
+                    HSVColor hsv = new HSVColor(backArray[i + 2], backArray[i + 1], backArray[i]);
+                    color = (hsv + backChannel).ToRGBColor();
+                }
+                else
+                {
+                    // flat base colour weighted by the mask's red channel (BGRA byte order: R is index 2)
+                    float w0 = maskArray[2] / 255f;
+                    color = new byte[] { (byte)(baseColor[0] * w0 * 255f), (byte)(baseColor[1] * w0 * 255f), (byte)(baseColor[2] * w0 * 255f) };
+                }
 
                 if (pattern.channelEnabled[0] && maskArray[1] > 0)       //green channel
                 {
@@ -349,8 +378,8 @@ namespace TS3SimRipper
             }
             System.Runtime.InteropServices.Marshal.Copy(finalArray, 0, ptr0, finalArray.Length);
             patternImage.UnlockBits(bmpData0);
-            background.UnlockBits(bmpData1);
-           // rgb.UnlockBits(bmpData2);
+            if (background != null) background.UnlockBits(bmpData1);
+            // rgb.UnlockBits(bmpData2);
             if (pattern.channelEnabled[0]) patBack[0].UnlockBits(bmpData3);
             if (pattern.channelEnabled[1]) patBack[1].UnlockBits(bmpData4);
             if (pattern.channelEnabled[2]) patBack[2].UnlockBits(bmpData5);

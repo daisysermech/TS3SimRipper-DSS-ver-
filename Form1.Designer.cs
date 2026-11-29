@@ -403,8 +403,10 @@
             // 
             this.SimsSort_comboBox.FormattingEnabled = true;
             this.SimsSort_comboBox.Items.AddRange(new object[] {
-            "Last name",
-            "First name"});
+            "Last Name",
+            "First Name",
+            "Modified Date (Ascending)",
+            "Modified Date (Descending)"});
             this.SimsSort_comboBox.Location = new System.Drawing.Point(62, 205);
             this.SimsSort_comboBox.Name = "SimsSort_comboBox";
             this.SimsSort_comboBox.Size = new System.Drawing.Size(172, 21);

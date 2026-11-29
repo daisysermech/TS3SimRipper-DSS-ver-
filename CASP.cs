@@ -334,6 +334,30 @@ namespace TS3SimRipper
                 return enabled;
             }
 
+            public float[] GetPatternTiling(string pattern)
+            {
+                if (xml == null || xml.Length == 0) return null;
+                using (XmlTextReader reader = new XmlTextReader(new StringReader(xml)))
+                {
+                    while (reader.Read())
+                    {
+                        if (reader.NodeType != XmlNodeType.Element) continue;
+                        string str = reader.GetAttribute("key");
+                        if (str != null && String.Compare(str, pattern + " Tiling") == 0)
+                        {
+                            string[] parts = (reader.GetAttribute("value") ?? "").Split(',');
+                            float x, y;
+                            if (parts.Length >= 2 &&
+                            float.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out x) &&
+                             float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out y) &&
+                               x > 0f && y > 0f)
+                                return new float[] { x, y };
+                            return null;
+                        }
+                    }
+                }
+                return null;
+            }
             public bool IfKeyTrue(string key)
             {
                 bool enabled = false;

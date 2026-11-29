@@ -1,18 +1,18 @@
-﻿using System;
+﻿using Ookii.Dialogs;
+using s3pi.ImageResource;
+using s3pi.Interfaces;
+using s3pi.Package;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
-using System.IO;
-using System.Drawing.Imaging;
-using s3pi.Package;
-using s3pi.Interfaces;
-using s3pi.ImageResource;
-using Ookii.Dialogs;
 
 namespace TS3SimRipper
 {
@@ -167,8 +167,21 @@ namespace TS3SimRipper
                      (simsArray[i].age == AgeGender.Elder && SimFilter_checkedListBox.GetItemChecked(9))))
                     simsList.Add(new SimDescription(simsArray[i]));
             }
-            if (SimsSort_comboBox.SelectedIndex == 0) simsList.Sort((x, y) => x.sortNameLast.CompareTo(y.sortNameLast));
-            else simsList.Sort((x, y) => x.sortNameFirst.CompareTo(y.sortNameFirst));
+            switch (SimsSort_comboBox.SelectedIndex)
+            {
+                case 0:
+                    simsList.Sort((x, y) => x.sortNameLast.CompareTo(y.sortNameLast));
+                    break;
+                case 1:
+                    simsList.Sort((x, y) => x.sortNameFirst.CompareTo(y.sortNameFirst));
+                    break;
+                case 2:
+                    simsList = simsList.OrderBy(x => x.modified).ToList();
+                    break;
+                case 3:
+                    simsList = simsList.OrderByDescending(x => x.modified).ToList();
+                    break;
+            }
             sims_listBox.Items.Clear();
             for (int i = 0; i < simsList.Count; i++)
             {
@@ -234,6 +247,7 @@ namespace TS3SimRipper
             internal Species species;
             internal AgeGender age;
             internal AgeGender gender;
+            internal DateTime modified;
             internal SimDescription(string firstName, string lastName, Package pack, string packName, TGI[] links)
             {
                 this.simFirstName = firstName;
@@ -243,6 +257,14 @@ namespace TS3SimRipper
                 this.savePackNames = new List<string>();
                 this.savePackNames.Add(packName);
                 this.simLinks = links;
+                try
+                {
+                    this.modified = File.GetLastWriteTime(packName);
+                }
+                catch
+                {
+                    this.modified = DateTime.MinValue;
+                }
             }
             internal SimDescription(SimDescription other)
             {
@@ -255,6 +277,7 @@ namespace TS3SimRipper
                 this.species = other.species;
                 this.age = other.age;
                 this.gender = other.gender;
+                this.modified = other.modified;
             }
             internal void AddOutfits(List<SIMO> outfits, List<Package> packs, List<string> packNames)
             {
