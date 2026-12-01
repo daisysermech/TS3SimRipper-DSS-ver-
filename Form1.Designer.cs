@@ -212,12 +212,13 @@
             // AllTextures_checkBox
             // 
             this.AllTextures_checkBox.AutoSize = true;
+            this.AllTextures_checkBox.Checked = true;
+            this.AllTextures_checkBox.CheckState = System.Windows.Forms.CheckState.Checked;
             this.AllTextures_checkBox.Location = new System.Drawing.Point(708, 281);
             this.AllTextures_checkBox.Name = "AllTextures_checkBox";
-            this.AllTextures_checkBox.Size = new System.Drawing.Size(218, 17);
+            this.AllTextures_checkBox.Size = new System.Drawing.Size(204, 17);
             this.AllTextures_checkBox.TabIndex = 18;
-            this.AllTextures_checkBox.Text = "Process and save normal/emission maps";
-            this.toolTip1.SetToolTip(this.AllTextures_checkBox, "If checked, normal maps and emission maps will also be saved.");
+            this.AllTextures_checkBox.Text = "Process and save normal/bump maps";
             this.AllTextures_checkBox.UseVisualStyleBackColor = true;
             // 
             // label4

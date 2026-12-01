@@ -29,13 +29,14 @@ using System.IO;
 using System.IO.Compression;
 using System.IO.Ports;
 using System.Linq;
-using System.Linq;
 using System.Resources;
 using System.Runtime.InteropServices;
 using System.Text;
+//using System.Windows;
 using System.Windows.Forms;
 //using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement.Tab;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.TrayNotify;
 using static TS3SimRipper.Form1;
 
@@ -926,7 +927,7 @@ namespace TS3SimRipper
                 }
                 presetList += Environment.NewLine;
 
-                List<ClothingType> Unmatching = new List<ClothingType>() { ClothingType.Beard, 
+                List<ClothingType> Unmatching = new List<ClothingType>() { ClothingType.Beard,
                     ClothingType.Lipstick, ClothingType.Eyeshadow, ClothingType.Eyeliner,
                     ClothingType.Blush, ClothingType.Makeup , ClothingType.Eyebrow, ClothingType.EyeColor};
                 if (Unmatching.Contains(partCategory) && gotMesh)
@@ -1156,7 +1157,7 @@ namespace TS3SimRipper
                     if (allMaps)
                     {
                         currentAccessoryBump.Add(imageStack[i].bumpmap);
-                        currentAccessoryEmission.Add(imageStack[i].emissionmap);
+                        //currentAccessoryEmission.Add(imageStack[i].emissionmap);
                     }
                     //currentAccessoryName.Add(imageStack[i].partName.Replace(" ", ""));
                 }
@@ -1440,17 +1441,17 @@ namespace TS3SimRipper
             if (currentFaceBump != null) currentFaceBump.Save(savename + "_Face_bump.png");
             if (currentBodyBump != null) currentBodyBump.Save(savename + "_Body_bump.png");
             if (currentHairBump != null) currentHairBump.Save(savename + "_Hair_bump.png");
-            if (currentScalpEmission != null) currentScalpEmission.Save(savename + "_Scalp_emission.png");
-            if (currentFaceEmission != null) currentFaceEmission.Save(savename + "_Face_emission.png");
-            if (currentBodyEmission != null) currentBodyEmission.Save(savename + "_Body_emission.png");
-            if (currentHairEmission != null) currentHairEmission.Save(savename + "_Hair_emission.png");
+            //if (currentScalpEmission != null) currentScalpEmission.Save(savename + "_Scalp_emission.png");
+            //if (currentFaceEmission != null) currentFaceEmission.Save(savename + "_Face_emission.png");
+            //if (currentBodyEmission != null) currentBodyEmission.Save(savename + "_Body_emission.png");
+            //if (currentHairEmission != null) currentHairEmission.Save(savename + "_Hair_emission.png");
 
             for (int i = 0; i < currentAccessoryTexture.Count; i++)
             {
                 if (currentAccessoryTexture[i] != null) currentAccessoryTexture[i].Save(savename + "_Accessory_" + i + "_diffuse.png");
                 if (currentAccessorySpecular[i] != null) currentAccessorySpecular[i].Save(savename + "_Accessory_" + i + "_specular.png");
                 if (currentAccessoryBump[i] != null) currentAccessoryBump[i].Save(savename + "_Accessory_" + i + "_bump.png");
-                if (currentAccessoryEmission[i] != null) currentAccessoryEmission[i].Save(savename + "_Accessory_" + i + "_emission.png");
+                //if (currentAccessoryEmission[i] != null) currentAccessoryEmission[i].Save(savename + "_Accessory_" + i + "_emission.png");
             }
 
             Working_label.Visible = false;
@@ -1798,6 +1799,7 @@ namespace TS3SimRipper
             }
             return result;
         }
+
         private Bitmap ApplyAlphaMask(Image color, Image mask)
         {
             int w = Math.Max(color.Width, mask.Width);
