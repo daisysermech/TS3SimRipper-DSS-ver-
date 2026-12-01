@@ -264,6 +264,7 @@ namespace TS3SimRipper
         SimGlass = 0x5EDA9CDE,
         SimHair = 0x84FD7152,
         SimSkin = 0x548394B9,
+        SimTransparent = 0xA7B368FB,
         SolidPhong = 0x47C6638C
     }
 
