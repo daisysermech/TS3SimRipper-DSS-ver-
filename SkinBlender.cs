@@ -89,11 +89,14 @@ namespace TS3SimRipper
                     detail[i + j] = (byte)tmp;
                     detail[i + j] = (byte)Math.Max(0, Math.Min(255, luma + (detail[i + j] - luma) * 1.2f));
                 }
+                float sx = details.Width / 1024f, sy = details.Height / 1024f;
+                int x1 = (int)(85 * sx), y0 = (int)(666 * sy), y1 = (int)(842 * sy);
+
                 if (partType == PartTypeFlags.Face)
                 {
                     int col;
                     int row = Math.DivRem(i / 4, details.Width, out col);
-                    if (row > 665 && row < 842 && col < 85) detail[i + 3] = 0;
+                    if (row >= y0 && row < y1 && col < x1) detail[i + 3] = 0;
                 }
             }
             // Ensure scalp textures are fully opaque (no accidental transparency from source images)
@@ -107,12 +110,9 @@ namespace TS3SimRipper
 
             if (partType == PartTypeFlags.Face)
             {
-                //Image faceOver = (age > AgeGender.Child && gender == AgeGender.Female) ? Properties.Resources.afFaceOverlay : Properties.Resources.amFaceOverlay;
                 Image faceOver = Properties.Resources.amFaceOverlay;
                 using (Graphics gr = Graphics.FromImage(details))
-                {
                     gr.DrawImage(faceOver, 0, 0, details.Width, details.Height);
-                }
             }
             return details;
         }
