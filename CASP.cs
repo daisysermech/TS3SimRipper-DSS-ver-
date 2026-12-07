@@ -394,7 +394,8 @@ namespace TS3SimRipper
                 // "($assetRoot)\InGame\Complates\Materials\Geometric\CirclesEP8Sml_2.tga"
                 else
                 {
-                    name = assetPath.Split('\\').Last();
+                    //name = assetPath.Split('\\').Last();
+                    name = Path.GetFileNameWithoutExtension(assetPath.Replace('/', '\\').Split('\\').Last());
                     instance = FNVhash.FNV64(name);
                 }  // use the existing (uint,uint,ulong) ctor — skip TGI(string) entirely
 

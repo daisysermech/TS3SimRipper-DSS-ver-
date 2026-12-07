@@ -32,10 +32,9 @@ using System.Linq;
 using System.Resources;
 using System.Runtime.InteropServices;
 using System.Text;
-//using System.Windows;
 using System.Windows.Forms;
-//using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Media.TextFormatting;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.Tab;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.TrayNotify;
 using static TS3SimRipper.Form1;
@@ -91,6 +90,11 @@ namespace TS3SimRipper
         string[] Patterns = new string[] { "Pattern A", "Pattern B", "Pattern C", "Pattern D" };
         string[] HairColors = new string[] { "Root Color", "Highlight Color", "Tip Color" };
         string[] MultiTintColors = new string[] { "Tint Color", "Tint Color A", "Tint Color B", "Tint Color C", "Tint Color D" };
+
+        int high_Hair = 0;
+        int high_Scalp = 0;
+        int high_Body = 0;
+        int high_Face = 0;
 
         public static GEOM LoadBONDMorph(GEOM baseMesh, BOND boneDelta, RIG rig, ref string errorMsg)
         {
@@ -368,10 +372,13 @@ namespace TS3SimRipper
             int h = grayBmp.Height;
 
             byte[] gray = ReadBytes(grayBmp, out int stride);
+            //bool ismask = IsFullyTransparent(maskSrc);
             byte[] mask = ReadBytes(maskSrc, out _);
             byte[] res = new byte[gray.Length];
 
             int channelCount = colors.Count(x => x != null);
+
+            float[] firstColor = cols.FirstOrDefault(c => c != null);
 
             for (int y = 0; y < h; y++)
             {
@@ -460,13 +467,15 @@ namespace TS3SimRipper
                         outG *= lum;
                         outB *= lum;
                     }
+                    else if (firstColor != null)
+                    {
+                        outR = firstColor[0] * lum;
+                        outG = firstColor[1] * lum;
+                        outB = firstColor[2] * lum;
+                    }
                     else
                     {
-                        // No mask component applies here.
-                        // Preserve the original grayscale.
-                        outR = gray[i + 2];
-                        outG = gray[i + 1];
-                        outB = gray[i];
+                        outR = gray[i + 2]; outG = gray[i + 1]; outB = gray[i];
                     }
 
                     res[i + 2] = ClampByte(outR);
@@ -484,11 +493,6 @@ namespace TS3SimRipper
 
         private void GetCurrentModel()
         {
-            int high_Hair = 0;
-            int high_Scalp = 0;
-            int high_Body = 0;
-            int high_Face = 0;
-
             string fullInfo = "";
             presetList = "";
             AgeGender adjustedAge = currentAge >= AgeGender.Teen && currentAge <= AgeGender.Elder ? AgeGender.Adult : currentAge;
@@ -877,36 +881,25 @@ namespace TS3SimRipper
                 }
                 else //if (complate == Complate.CasRgbMask || complate == Complate.CasRbgaMask)
                 {
+                    //if (outfitParts[i].PartType == PartTypeFlags.Accessory) Console.WriteLine("Accessory: " + outfitParts[i].PartName);
                     texture = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Multiplier"), ref errorList);
                     specular = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Clothing Specular"), ref errorList);
                     overlay = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Overlay"), ref errorList);
 
                     Image alpha = null;
                     if (outfitParts[i].outfitPreset.IfKeyTrue("UsesTransparency"))
-                        alpha = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Transparency Map"), ref errorList);
-
-                    if (texture.Width == 32 && texture.Height == 32)
                     {
-                        /*
-                         * texture = new Bitmap(1024, 1024);
-                        using (Graphics g = Graphics.FromImage(texture))
-                            g.Clear(Color.Black);
-                        specular = new Bitmap(1024, 1024);
-                        using (Graphics g = Graphics.FromImage(specular))
-                            g.Clear(Color.Transparent);
-                        */
-                        int newWidth = 1024;
-                        int newHeight = 1024;
-                        Bitmap upscale = new Bitmap(newWidth, newHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-
-                        Graphics graphics = Graphics.FromImage(upscale);
-                        graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-
-                        Rectangle expansionRectangle = new Rectangle(0, 0, newWidth, newHeight);
-                        graphics.DrawImage(texture, expansionRectangle);
-                        graphics.DrawImage(specular, expansionRectangle);
-
+                        alpha = FetchGameImageFromDDS(outfitParts[i].outfitPreset.GetLink("Transparency Map"), ref errorList);
+                        if (IsFullyTransparent(alpha))
+                            alpha = null;
                     }
+                    if (texture != null)
+                        if (texture.Width <= 64 && texture.Height <= 64)
+                        {
+                            texture = UpscaleImg(texture, 1024, 1024);
+                            specular = specular != null ? UpscaleImg(specular, 1024, 1024) : null;
+                            overlay = overlay != null ? UpscaleImg(overlay, 1024, 1024) : null;
+                        }
 
                     uint[] mask = texture != null ? FetchImageArrayFromDDS(outfitParts[i].outfitPreset.GetLink("Mask"), ref errorList, texture.Width, texture.Height) : null;
                     presetList += outfitParts[i].PartName + Environment.NewLine;
@@ -934,6 +927,7 @@ namespace TS3SimRipper
                 if (Unmatching.Contains(partCategory) && gotMesh)
                     partCategory = ClothingType.None;
                 imageStack.Add(new ImageStack(partType, partCategory, texture, specular, bumpmap, gotMesh, outfitParts[i].PartName, opacity));
+                imageStack[imageStack.Count - 1].accessoryIndex = accessoryMesh != null ? currentAccessories.Count - 1 : -1;
                 imageStack[imageStack.Count - 1].glassMesh = gotGlass;
             }
 
@@ -1003,6 +997,14 @@ namespace TS3SimRipper
             currentBodyTexture = currentBodySkin != null ? currentBodySkin : new Bitmap(high_Body, high_Body);
             currentFaceTexture = currentFaceSkin != null ? currentFaceSkin : new Bitmap(high_Face, high_Face);
             currentScalpTexture = currentScalpSkin != null ? currentScalpSkin : new Bitmap(high_Scalp, high_Scalp);
+
+            if (currentFaceTexture.Width < high_Face)
+                currentFaceTexture = ResizeImage(currentFaceTexture, high_Face, high_Face);
+            if (currentBodyTexture.Width < high_Body)
+                currentBodyTexture = ResizeImage(currentBodyTexture, high_Body, high_Body);
+            if (currentScalpTexture.Width < high_Scalp)
+                currentScalpTexture = ResizeImage(currentScalpTexture, high_Scalp, high_Scalp);
+
             currentHairTexture = new Bitmap(high_Hair, high_Hair);
             currentAccessoryTexture = new List<Image>();
             currentAccessorySpecular = new List<Image>();
@@ -1137,65 +1139,70 @@ namespace TS3SimRipper
 
             bool allMaps = AllTextures_checkBox.Checked;
             Color flatNormal = Color.FromArgb(132, 131, 133, 131);
+            currentBodyBump = currentFaceBump = currentScalpBump = currentHairBump = null;
             if (allMaps)
             {
                 currentBodyBump = BuildMap(imageStack, PartTypeFlags.Body, currentBodyTexture, st => st.bumpmap, flatNormal);
                 currentFaceBump = BuildMap(imageStack, PartTypeFlags.Face, currentFaceTexture, st => st.bumpmap, flatNormal);
                 currentScalpBump = BuildMap(imageStack, PartTypeFlags.Scalp, currentScalpTexture, st => st.bumpmap, flatNormal);
                 currentHairBump = BuildMap(imageStack, PartTypeFlags.Hair, currentHairTexture, st => st.bumpmap, flatNormal);
-                currentBodyEmission = BuildMap(imageStack, PartTypeFlags.Body, currentBodyTexture, st => st.emissionmap, Color.Black);
-                currentFaceEmission = BuildMap(imageStack, PartTypeFlags.Face, currentFaceTexture, st => st.emissionmap, Color.Black);
-                currentScalpSpecular = BuildSpecular(imageStack, PartTypeFlags.Scalp, currentScalpTexture);
-                currentHairSpecular = BuildSpecular(imageStack, PartTypeFlags.Hair, currentHairTexture);
-
-                // The separate "Glass" object (see-through garments, glass-like shaders) gets its own RGBA texture: the layers of the parts
-                // that own those meshes, copied with their own alpha instead of being blended into the opaque body texture.
-                currentGlassTexture = null;
-                currentGlassSpecular = null;
-                if (currentGlassModel != null && currentBodyTexture != null)
-                {
-                    int gw = currentBodyTexture.Width, gh = currentBodyTexture.Height;
-                    Bitmap glassTexture = new Bitmap(gw, gh, PixelFormat.Format32bppArgb);
-                    bool anyGlass = false;
-                    using (Graphics g = Graphics.FromImage(glassTexture))
-                    {
-                        g.CompositingMode = CompositingMode.SourceOver;   // onto a fully transparent bitmap this keeps the layer's colour and alpha
-                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                        for (int i = 0; i < imageStack.Count; i++)
-                        {
-                            if (!imageStack[i].glassMesh || imageStack[i].image == null || imageStack[i].partType != PartTypeFlags.Body) continue;
-                            g.DrawImage(imageStack[i].image, new Rectangle(0, 0, gw, gh), 0, 0, imageStack[i].image.Width, imageStack[i].image.Height, GraphicsUnit.Pixel);
-                            anyGlass = true;
-                        }
-                    }
-                    if (anyGlass)
-                    {
-                        currentGlassTexture = glassTexture;
-                        currentGlassSpecular = currentBodySpecular;   // same atlas coordinates as the body
-                    }
-                    else glassTexture.Dispose();
-                }
-
-                for (int i = 0; i < imageStack.Count; i++)
-                {
-                    if (imageStack[i].image != null && imageStack[i].partType == PartTypeFlags.Accessory && imageStack[i].gotMesh)
-                    {
-                        currentAccessoryTexture.Add(imageStack[i].image);
-                        currentAccessorySpecular.Add(imageStack[i].specular);
-                        currentAccessoryName.Add("Accessory_" + currentAccessoryName.Count);
-                        if (allMaps)
-                        {
-                            currentAccessoryBump.Add(imageStack[i].bumpmap);
-                            //currentAccessoryEmission.Add(imageStack[i].emissionmap);
-                        }
-                        //currentAccessoryName.Add(imageStack[i].partName.Replace(" ", ""));
-                    }
-                }
-
-                SimInfo_button.Tag = simDesc + fullInfo;
-                SimError_button.Tag = startupErrors + Environment.NewLine + errorList;
-                SimError_button.Enabled = startupErrors.Length + errorList.Length > 0;
             }
+            //currentBodyEmission = BuildMap(imageStack, PartTypeFlags.Body, currentBodyTexture, st => st.emissionmap, Color.Black);
+            //currentFaceEmission = BuildMap(imageStack, PartTypeFlags.Face, currentFaceTexture, st => st.emissionmap, Color.Black);
+
+            // The separate "Glass" object (see-through garments, glass-like shaders) gets its own RGBA texture: the layers of the parts
+            // that own those meshes, copied with their own alpha instead of being blended into the opaque body texture.
+            currentGlassTexture = null;
+            currentGlassSpecular = null;
+            if (currentGlassModel != null && currentBodyTexture != null)
+            {
+                int gw = currentBodyTexture.Width, gh = currentBodyTexture.Height;
+                Bitmap glassTexture = new Bitmap(gw, gh, PixelFormat.Format32bppArgb);
+                bool anyGlass = false;
+                using (Graphics g = Graphics.FromImage(glassTexture))
+                {
+                    g.CompositingMode = CompositingMode.SourceOver;   // onto a fully transparent bitmap this keeps the layer's colour and alpha
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    for (int i = 0; i < imageStack.Count; i++)
+                    {
+                        if (!imageStack[i].glassMesh || imageStack[i].image == null || imageStack[i].partType != PartTypeFlags.Body) continue;
+                        g.DrawImage(imageStack[i].image, new Rectangle(0, 0, gw, gh), 0, 0, imageStack[i].image.Width, imageStack[i].image.Height, GraphicsUnit.Pixel);
+                        anyGlass = true;
+                    }
+                }
+                if (anyGlass)
+                {
+                    currentGlassTexture = glassTexture;
+                    currentGlassSpecular = currentBodySpecular;   // same atlas coordinates as the body
+                }
+                else glassTexture.Dispose();
+            }
+
+            for (int a = 0; a < currentAccessories.Count; a++)
+            {
+                currentAccessoryTexture.Add(null);
+                currentAccessorySpecular.Add(null);
+                currentAccessoryBump.Add(null);
+                //currentAccessoryEmission.Add(null);
+                currentAccessoryName.Add("Accessory_" + a);
+            }
+
+            for (int i = 0; i < imageStack.Count; i++)
+            {
+                int a = imageStack[i].accessoryIndex;
+                if (a < 0 || a >= currentAccessories.Count) continue;
+                if (imageStack[i].image != null && imageStack[i].partType == PartTypeFlags.Accessory && imageStack[i].gotMesh)
+                {
+                    currentAccessoryTexture[a] = imageStack[i].image;
+                    currentAccessorySpecular[a] = imageStack[i].specular;
+                    currentAccessoryBump[a] = allMaps ? imageStack[i].bumpmap : null;
+                    //currentAccessoryEmission[a] = allMaps ? imageStack[i].emissionmap : null;
+                }
+            }
+
+            SimInfo_button.Tag = simDesc + fullInfo;
+            SimError_button.Tag = startupErrors + Environment.NewLine + errorList;
+            SimError_button.Enabled = startupErrors.Length + errorList.Length > 0;
         }
 
         internal List<object> GetPatternColors(CASP outfitPart, ref string presetList)
@@ -1378,6 +1385,7 @@ namespace TS3SimRipper
             internal Image image;
             internal Image specular;
             internal Image bumpmap;
+            internal int accessoryIndex = -1;
             internal bool glassMesh;
             internal Image emissionmap;
             internal bool gotMesh;
@@ -1738,8 +1746,8 @@ namespace TS3SimRipper
         static readonly string[] StackOrder =
         {
     "Scalp", "Hair", "Face", "EyeColor", "Eyebrow", "Eyeshadow", "Eyeliner", "Blush", "Lipstick",
-    "Makeup", "Top", "Bottom", "Body", "Shoes"
-};
+    "Makeup", "Socks", "Glove","LeftGarter", "RightGarter","Tattoo","TattooTemplate","Dental","BirthMark",
+            "Top", "Bottom", "Body", "Shoes"};
 
         static readonly Dictionary<string, int> StackRank =
             StackOrder.Select((name, idx) => (name, idx))
@@ -1867,6 +1875,46 @@ namespace TS3SimRipper
             m.UnlockBits(md);
             m.Dispose();
             return result;
+        }
+
+        public Image UpscaleImg(Image img, int targetWidth, int targetHeight)
+        {
+            Bitmap upscale = new Bitmap(targetWidth, targetHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+
+            Graphics graphics = Graphics.FromImage(upscale);
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+
+            Rectangle expansionRectangle = new Rectangle(0, 0, targetWidth, targetHeight);
+            graphics.DrawImage(img, expansionRectangle);
+            graphics.Dispose();
+            return upscale;
+        }
+        static bool IsFullyTransparent(Image image, byte threshold = 0)
+        {
+            if (image == null) return true;
+            Bitmap bmp = image as Bitmap;
+            if (bmp == null) return false;
+            if (!Image.IsAlphaPixelFormat(bmp.PixelFormat)) return false;
+
+            Rectangle rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+            BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = Math.Abs(data.Stride);
+                byte[] row = new byte[stride];
+                for (int y = 0; y < bmp.Height; y++)
+                {
+                    IntPtr line = data.Scan0 + data.Stride * y;
+                    System.Runtime.InteropServices.Marshal.Copy(line, row, 0, stride);
+                    for (int x = 3; x < bmp.Width * 4; x += 4)
+                        if (row[x] > threshold) return false;
+                }
+                return true;
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
         }
     }
 }
